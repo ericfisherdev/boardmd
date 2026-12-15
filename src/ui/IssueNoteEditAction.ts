@@ -37,6 +37,15 @@ export class IssueNoteEditAction {
 				return key !== null;
 			},
 		});
+		plugin.addCommand({
+			id: 'remove-issue',
+			name: 'Remove issue from the backlog',
+			checkCallback: (checking) => {
+				const key = this.keyOf(workspace.getActiveFile());
+				if (key !== null && !checking) this.dialogs.remove(key);
+				return key !== null;
+			},
+		});
 		workspace.onLayoutReady(() => this.syncAll());
 	}
 

@@ -54,7 +54,24 @@ export class Workflow {
 	isDone(statusId: string): boolean {
 		return this.resolve(statusId).category === StatusCategory.Done;
 	}
+
+	/** The status removed issues are moved to, or null when the project has none. */
+	get removedStatus(): StatusDefinition | null {
+		const status = this.find(REMOVED_STATUS.id);
+		return status?.category === StatusCategory.Done ? status : null;
+	}
+
+	isRemoved(statusId: string): boolean {
+		const removed = this.removedStatus;
+		return removed !== null && this.resolve(statusId).id === removed.id;
+	}
 }
+
+/**
+ * The done status an issue is moved to when it is removed from the backlog, like a "Won't Do" in Jira.
+ * Its id is fixed, so the name can be changed without breaking removal.
+ */
+export const REMOVED_STATUS: StatusDefinition = { id: 'removed', name: 'Removed', category: StatusCategory.Done };
 
 export function findWorkflowProblems(statuses: readonly StatusDefinition[]): string[] {
 	const problems: string[] = [];

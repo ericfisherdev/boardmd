@@ -3,6 +3,7 @@ import { BoardQueries } from '../application/BoardQueries';
 import { IssueCommands, IssueDetails } from '../application/IssueCommands';
 import { IssueEditCommands } from '../application/IssueEditCommands';
 import { IssueLinkCommands } from '../application/IssueLinkCommands';
+import { WorkflowCommands } from '../application/WorkflowCommands';
 import { WriteSettlement } from '../application/ports';
 import { IssueNotFoundError } from '../domain/errors';
 import { emptyIssueLinks, Issue, ISSUE_LINK_KINDS, IssueLinkKind, IssuePriority, IssueType } from '../domain/issue';
@@ -26,6 +27,7 @@ export class IssueDialogs {
 		private readonly linkCommands: IssueLinkCommands,
 		private readonly editCommands: IssueEditCommands,
 		private readonly settlement: WriteSettlement,
+		private readonly workflowCommands: WorkflowCommands,
 	) {}
 
 	create(sprint: string | null = null): void {
@@ -102,6 +104,48 @@ export class IssueDialogs {
 		this.choose(`New status for ${key}`, choices, (statusId) => this.issueCommands.transition(key, statusId));
 	}
 
+	/**
+	 * Removes the issue from the backlog, with an undo in the notice. When the project has no Removed
+	 * status yet, offers to add one first.
+	 */
+	remove(key: string): void {
+		if (!this.issueOrReport(key)) return;
+		if (this.queries.workflow.removedStatus) {
+			runReporting(() => this.removeNow(key));
+			return;
+		}
+		const choices: Choice<boolean>[] = [
+			{ label: `Add a Removed status to the workflow and remove ${key}`, value: true },
+			{ label: 'Cancel', value: false },
+		];
+		this.choose('This project has no Removed status yet', choices, async (add) => {
+			if (!add) return;
+			await this.workflowCommands.addRemovedStatus();
+			await this.removeNow(key);
+		});
+	}
+
+	restore(key: string): void {
+		runReporting(async () => {
+			await this.issueCommands.restore(key);
+			new Notice(`Restored ${key} to the backlog`);
+		});
+	}
+
+	private async removeNow(key: string): Promise<void> {
+		const previous = await this.issueCommands.remove(key);
+		const message = createFragment((fragment) => {
+			fragment.createSpan({ text: `Removed ${key} from the backlog. ` });
+			const undo = fragment.createEl('a', { text: 'Undo', href: '#' });
+			undo.addEventListener('click', (event) => {
+				event.preventDefault();
+				notice.hide();
+				runReporting(() => this.issueCommands.undo(key, previous));
+			});
+		});
+		const notice = new Notice(message, UNDO_NOTICE_MS);
+	}
+
 	move(key: string): void {
 		this.choose(`Move ${key} to…`, this.planningChoices(), (sprint) => this.issueCommands.move(key, sprint, null));
 	}
@@ -161,6 +205,9 @@ export class IssueDialogs {
 		return issue;
 	}
 }
+
+/** How long the notice offering to undo a removal stays up. */
+const UNDO_NOTICE_MS = 8000;
 
 function pickDetails({ summary, type, priority, points, assignee }: IssueFormValues): IssueDetails {
 	return { summary, type, priority, points, assignee };

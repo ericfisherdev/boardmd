@@ -6,6 +6,12 @@ export abstract class BoardMdError extends Error {
 	}
 }
 
+export class NoRemovedStatusError extends BoardMdError {
+	constructor() {
+		super('This project has no Removed status. Add one in the Done category to remove issues.');
+	}
+}
+
 export class IssueNotFoundError extends BoardMdError {
 	constructor(readonly key: string) {
 		super(`Issue ${key} does not exist.`);
