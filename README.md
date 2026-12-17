@@ -1,3 +1,5 @@
+<p align="center"><img width="350" height="350" alt="BoardMD_1-1" src="https://github.com/user-attachments/assets/17d33160-a57d-4d7c-8b85-1ca1eeb13e15" /></p>
+
 # BoardMD
 
 A lightweight Jira-style backlog, sprints and board for [Obsidian](https://obsidian.md). Every issue and every sprint is a plain note, so your project data is just Markdown you own: searchable, linkable, and easy for people and AI agents to read and edit.
