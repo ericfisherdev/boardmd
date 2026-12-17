@@ -43,8 +43,9 @@ describe('IssueItemCache', () => {
 		cache.attach(parent, model('OB-1'));
 		cache.attach(parent, model('OB-1', { summary: 'New summary' }));
 		cache.attach(parent, model('OB-1', { summary: 'New summary' }, ['OB-2']));
-		expect(count()).toBe(3);
-		expect([removalsOf(0), removalsOf(1), removalsOf(2)]).toEqual([1, 1, 0]);
+		cache.attach(parent, model('OB-1', { summary: 'New summary', labels: ['ui'] }, ['OB-2']));
+		expect(count()).toBe(4);
+		expect([removalsOf(0), removalsOf(1), removalsOf(2), removalsOf(3)]).toEqual([1, 1, 1, 0]);
 	});
 
 	it('forgets issues that no longer exist', () => {

@@ -48,6 +48,7 @@ export function issueItemSignature({ issue, status, openBlockers, parentSummary 
 		issue.priority,
 		issue.points,
 		issue.assignee,
+		issue.labels,
 		issue.parent,
 		status.id,
 		status.name,

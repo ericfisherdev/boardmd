@@ -119,6 +119,7 @@ export class IssuePullCommands {
 			created: this.clock.today(),
 			resolved: spec.resolved,
 			source: spec.source,
+			labels: spec.labels,
 		};
 	}
 

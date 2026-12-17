@@ -6,6 +6,7 @@ import { IssueLinkCommands } from '../application/IssueLinkCommands';
 import { WriteSettlement } from '../application/ports';
 import { IssueNotFoundError } from '../domain/errors';
 import { emptyIssueLinks, Issue, ISSUE_LINK_KINDS, IssueLinkKind, IssuePriority, IssueType } from '../domain/issue';
+import { labelsInUse } from '../domain/label';
 import { SprintState } from '../domain/sprint';
 import { LINK_KIND_LABEL } from './labels';
 import { Choice, ChoiceModal } from './modals/ChoiceModal';
@@ -40,6 +41,7 @@ export class IssueDialogs {
 				priority: IssuePriority.Medium,
 				points: null,
 				assignee: null,
+				labels: [],
 				status: this.queries.workflow.initialStatus.id,
 				sprint,
 				parent: null,
@@ -68,6 +70,7 @@ export class IssueDialogs {
 				priority: issue.priority,
 				points: issue.points,
 				assignee: issue.assignee,
+				labels: [...issue.labels],
 				status: this.queries.workflow.resolve(issue.status).id,
 				sprint: issue.sprint,
 				parent: issue.parent,
@@ -87,13 +90,12 @@ export class IssueDialogs {
 
 	/** Choices shared by both modes; `excludeKey` keeps an issue from being offered as its own relation. */
 	private formContext(excludeKey: string | null) {
+		const issues = this.queries.allIssues();
 		return {
 			statusChoices: this.queries.workflow.statuses.map((status) => ({ label: status.name, value: status.id })),
 			sprintChoices: this.planningChoices(),
-			issueOptions: this.queries
-				.allIssues()
-				.filter((issue) => issue.key !== excludeKey)
-				.map(({ key, summary, type }) => ({ key, summary, type })),
+			issueOptions: issues.filter((issue) => issue.key !== excludeKey).map(({ key, summary, type }) => ({ key, summary, type })),
+			knownLabels: labelsInUse(issues),
 		};
 	}
 
@@ -162,6 +164,6 @@ export class IssueDialogs {
 	}
 }
 
-function pickDetails({ summary, type, priority, points, assignee }: IssueFormValues): IssueDetails {
-	return { summary, type, priority, points, assignee };
+function pickDetails({ summary, type, priority, points, assignee, labels }: IssueFormValues): IssueDetails {
+	return { summary, type, priority, points, assignee, labels };
 }

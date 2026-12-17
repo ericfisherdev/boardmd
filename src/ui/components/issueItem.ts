@@ -5,6 +5,7 @@ import {
 	renderAssignee,
 	renderBlockedFlag,
 	renderKey,
+	renderLabels,
 	renderParent,
 	renderPoints,
 	renderPriorityIcon,
@@ -38,6 +39,7 @@ export function renderIssueRow(parent: HTMLElement, model: IssueItemModel, actio
 	renderKey(row, issue);
 	row.createSpan({ cls: 'boardmd-summary', text: issue.summary });
 	renderBlockedFlag(row, model.openBlockers);
+	renderLabels(row, issue);
 	renderParent(row, issue, model.parentSummary);
 	renderStatusPill(row, model.status);
 	renderAssignee(row, issue);
@@ -53,6 +55,7 @@ export function renderIssueCard(parent: HTMLElement, model: IssueItemModel, acti
 	card.createDiv({ cls: 'boardmd-summary', text: issue.summary });
 	const tags = card.createDiv({ cls: 'boardmd-card-tags' });
 	renderParent(tags, issue, model.parentSummary);
+	renderLabels(tags, issue);
 	renderBlockedFlag(tags, model.openBlockers);
 	const footer = card.createDiv({ cls: 'boardmd-card-footer' });
 	renderTypeIcon(footer, issue);

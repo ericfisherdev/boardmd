@@ -49,6 +49,13 @@ export function renderBlockedFlag(parent: HTMLElement, openBlockers: readonly st
 	setTooltip(el, label);
 }
 
+/** One chip per label; nothing when the issue has none. */
+export function renderLabels(parent: HTMLElement, issue: Issue): void {
+	if (issue.labels.length === 0) return;
+	const el = parent.createSpan({ cls: 'boardmd-labels', attr: { 'aria-label': `Labels: ${issue.labels.join(', ')}` } });
+	for (const label of issue.labels) el.createSpan({ cls: 'boardmd-label', text: label });
+}
+
 export function renderParent(parent: HTMLElement, issue: Issue, parentSummary: string | null): void {
 	if (issue.parent === null) return;
 	const el = parent.createSpan({ cls: 'boardmd-parent', text: parentSummary ?? issue.parent });

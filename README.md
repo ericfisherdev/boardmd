@@ -12,6 +12,7 @@ A lightweight Jira-style backlog, sprints and board for [Obsidian](https://obsid
 - **Several projects.** Each project is a folder with its own issues, sprints, key prefix, sprint length and workflow, switched from a dropdown on the board.
 - **Issues are notes.** Fields are properties, links to other issues are real links, the description is the note body.
 - **Links between issues.** Parent, blocks, is blocked by, relates to, duplicates, is duplicated by. Both sides are always written, and blocked issues are flagged on the board.
+- **Labels.** Tag issues with free-form labels such as `frontend` or `tech-debt`, like Jira labels. The form suggests labels already in use, and labels show on backlog rows and board cards.
 - **Pull from GitHub or GitLab.** Link a project to a repository and pull its issues into the project's `issues` folder.
 - **Made for AI agents.** The plugin keeps an `index.json` and an `AGENTS.md` in each project folder, so an agent can answer "what did Sprint 3 complete?" or "what blocks OB-7?" without parsing every note.
 
@@ -40,7 +41,7 @@ The screenshots below come from a sandbox vault with two projects, **Obsidiboard
 
 ![The backlog view](docs/walkthrough/01-backlog.png)
 
-The backlog lists the active sprint, planned sprints and the backlog, in rank order. Each row shows the type, key, summary, a warning when unfinished issues block it, its parent epic, status, assignee, priority and story points. Drag rows to re-rank them or move them between sprints. **Start sprint** and **Complete sprint** sit in each sprint's header.
+The backlog lists the active sprint, planned sprints and the backlog, in rank order. Each row shows the type, key, summary, a warning when unfinished issues block it, its labels, its parent epic, status, assignee, priority and story points. Drag rows to re-rank them or move them between sprints. **Start sprint** and **Complete sprint** sit in each sprint's header.
 
 The toolbar has the project switcher, a filter box, and buttons to create an issue, pull issues from a linked repository, create a sprint and open the sprint board.
 
@@ -54,7 +55,7 @@ The board shows the active sprint with one column per status in the project's wo
 
 ![The create issue form](docs/walkthrough/03-create-issue-form.png)
 
-**Create issue** opens a form that starts with the work itself (summary, description), then optional details (type, priority, story points, assignee), then planning (sprint and parent). Only the summary is required, and the **Create** button stays greyed out until it has text. Opened from the board, the sprint defaults to the active sprint.
+**Create issue** opens a form that starts with the work itself (summary, description), then optional details (type, priority, story points, assignee, labels), then planning (sprint and parent). Only the summary is required, and the **Create** button stays greyed out until it has text. Opened from the board, the sprint defaults to the active sprint.
 
 ![The form filled in](docs/walkthrough/04-create-issue-filled.png)
 
@@ -78,7 +79,7 @@ Click a card to open its edit form. Ctrl or Cmd-click opens the issue's note in 
 
 ![The edit form](docs/walkthrough/08-edit-issue-form.png)
 
-Type, priority and status are dropdowns, and the parent is chosen from existing issues.
+Type, priority and status are dropdowns, and the parent is chosen from existing issues. Labels are typed into the labels field: pick a suggested label or press Enter to add a new one. A label has no spaces, so spaces become hyphens.
 
 ![Links and autosave](docs/walkthrough/09-edit-links-and-autosave.png)
 
@@ -144,6 +145,9 @@ points: 8
 sprint: "[[Projects/Obsidiboard/sprints/Sprint 2|Sprint 2]]"
 rank: 1000
 assignee: Eric Fisher
+labels:
+  - backend
+  - sprints
 parent: "[[OB-1]]"
 created: 2026-09-19
 blocks:
@@ -182,8 +186,8 @@ Things worth knowing:
 
 In Settings → BoardMD → Repository, choose the service, paste the repository address, optionally pick an access token, and press **Link repository**. Then run **Pull issues** from the backlog toolbar, the command palette, or the settings page.
 
-- New repository issues become backlog issues, with a `source` property holding the issue's web address.
-- Later pulls keep **title, assignee and open/closed state** in step with the repository. Your sprint, rank, points, priority, parent, links and description are never overwritten.
+- New repository issues become backlog issues, with a `source` property holding the issue's web address and the repository issue's labels.
+- Later pulls keep **title, assignee and open/closed state** in step with the repository. Your sprint, rank, points, priority, parent, links, labels and description are never overwritten.
 - Open issues are pulled by default. Turn on **Also import closed issues** for the rest. Issues already in the project are always kept in step with their state.
 - Descriptions are saved as plain text in a code block, so a repository cannot put scripts, embeds or HTML into your vault. Turn on **Render descriptions as Markdown** only for repositories you trust.
 - Pulling is one way: nothing is sent back to the repository.

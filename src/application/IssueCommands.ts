@@ -1,6 +1,7 @@
 import { buildBoard, issuesInContainer } from '../domain/boardModels';
 import { IssueNotInActiveSprintError, InvalidIssueSummaryError, NoActiveSprintError } from '../domain/errors';
 import { assertValidStoryPoints, emptyIssueLinks, Issue, IssueChanges, IssuePriority, IssueType } from '../domain/issue';
+import { normalizeLabels, sameLabels } from '../domain/label';
 import { nextFreeKeys } from '../domain/issueKey';
 import { planPlacement, rankAfterLast, RankAssignment } from '../domain/ranking';
 import { assertPlannable, requireIssue } from './lookups';
@@ -16,11 +17,12 @@ export interface IssueDraft {
 	readonly sprint: string | null;
 	/** Key of the parent issue, if any. */
 	readonly parent: string | null;
+	readonly labels: readonly string[];
 	readonly description: string;
 }
 
 /** Fields a user edits directly; placement, status and links have dedicated commands. */
-export type IssueDetails = Pick<Issue, 'summary' | 'type' | 'priority' | 'points' | 'assignee'>;
+export type IssueDetails = Pick<Issue, 'summary' | 'type' | 'priority' | 'points' | 'assignee' | 'labels'>;
 
 export class IssueCommands {
 	constructor(
@@ -51,6 +53,7 @@ export class IssueCommands {
 			created: this.clock.today(),
 			resolved: null,
 			source: null,
+			labels: normalizeLabels(draft.labels),
 		};
 		await this.issues.create(issue, draft.description);
 		return issue;
@@ -68,8 +71,8 @@ export class IssueCommands {
 	 */
 	detailChanges(issue: Issue, details: IssueDetails): IssueChanges {
 		assertValidStoryPoints(details.points);
-		const edited: IssueDetails = { ...details, summary: requireSummary(details.summary) };
-		const differing = (Object.keys(edited) as (keyof IssueDetails)[]).filter((field) => edited[field] !== issue[field]);
+		const edited: IssueDetails = { ...details, summary: requireSummary(details.summary), labels: normalizeLabels(details.labels) };
+		const differing = (Object.keys(edited) as (keyof IssueDetails)[]).filter((field) => !sameDetail(field, edited, issue));
 		return Object.fromEntries(differing.map((field) => [field, edited[field]]));
 	}
 
@@ -143,6 +146,10 @@ export class IssueCommands {
 
 export function hasChanges(changes: IssueChanges): boolean {
 	return Object.keys(changes).length > 0;
+}
+
+function sameDetail(field: keyof IssueDetails, edited: IssueDetails, stored: IssueDetails): boolean {
+	return field === 'labels' ? sameLabels(edited.labels, stored.labels) : edited[field] === stored[field];
 }
 
 /** @throws InvalidIssueSummaryError */
