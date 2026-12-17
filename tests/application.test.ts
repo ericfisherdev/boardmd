@@ -35,6 +35,7 @@ const draft = {
 	assignee: null,
 	sprint: null,
 	parent: null,
+	labels: ['backend', ' needs review '],
 	description: 'Details',
 };
 
@@ -60,6 +61,7 @@ describe('IssueCommands', () => {
 	it('creates issues with the next key, initial status, trimmed summary and a rank after the backlog', async () => {
 		const issue = await commands.create(draft);
 		expect(issue).toMatchObject({ key: 'OB-5', summary: 'Build the backlog', status: 'todo', rank: 3000, created: TODAY });
+		expect(issue.labels).toEqual(['backend', 'needs-review']);
 		expect(issues.descriptions.get('OB-5')).toBe('Details');
 	});
 
@@ -235,7 +237,7 @@ describe('IssueEditCommands', () => {
 	const unchanged = (key: string) => {
 		const issue = issues.get(key);
 		return {
-			details: { summary: issue.summary, type: issue.type, priority: issue.priority, points: issue.points, assignee: issue.assignee },
+			details: { summary: issue.summary, type: issue.type, priority: issue.priority, points: issue.points, assignee: issue.assignee, labels: issue.labels },
 			status: issue.status,
 			parent: issue.parent,
 			links: new IssueGraph(issues.findAll()).linksOf(key),
@@ -281,6 +283,16 @@ describe('IssueEditCommands', () => {
 		expect(issues.findAll()).toEqual(before);
 	});
 
+	it('saves normalized labels and skips the write when only their order differs', async () => {
+		const edit = unchanged('OB-2');
+		await commands.apply('OB-2', { ...edit, details: { ...edit.details, labels: [' tech debt ', 'ui', 'ui', ''] } });
+		expect(issues.get('OB-2').labels).toEqual(['tech-debt', 'ui']);
+		const reordered = unchanged('OB-2');
+		const before = issues.get('OB-2');
+		await commands.apply('OB-2', { ...reordered, details: { ...reordered.details, labels: ['ui', 'tech-debt'] } });
+		expect(issues.get('OB-2')).toBe(before);
+	});
+
 	it('rejects parent cycles, unknown statuses and blank summaries', async () => {
 		const edit = unchanged('OB-1');
 		await expect(commands.apply('OB-1', { ...edit, parent: 'OB-3' })).rejects.toThrow(ParentCycleError);
@@ -296,7 +308,7 @@ describe('IssueEditCommands while the metadata cache lags behind writes', () => 
 	const unchanged = (key: string) => {
 		const issue = issues.get(key);
 		return {
-			details: { summary: issue.summary, type: issue.type, priority: issue.priority, points: issue.points, assignee: issue.assignee },
+			details: { summary: issue.summary, type: issue.type, priority: issue.priority, points: issue.points, assignee: issue.assignee, labels: issue.labels },
 			status: issue.status,
 			parent: issue.parent,
 			links: new IssueGraph(issues.findAll()).linksOf(key),

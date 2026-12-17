@@ -1,4 +1,5 @@
 import { Issue, IssueChanges, IssuePriority, IssueType } from './issue';
+import { normalizeLabels } from './label';
 import { issueWebUrl, RemoteIssue, RemoteIssueState, RepositoryLink } from './repository';
 import { StatusCategory, Workflow } from './workflow';
 
@@ -10,6 +11,8 @@ export interface IssueToCreate {
 	readonly priority: IssuePriority;
 	readonly status: string;
 	readonly assignee: string | null;
+	/** The repository issue's labels, copied once; afterwards the board owns them. */
+	readonly labels: readonly string[];
 	readonly description: string;
 	/** Local date to record as resolved, for issues that arrive already closed. */
 	readonly resolved: string | null;
@@ -45,8 +48,9 @@ const TYPE_LABELS: readonly [RegExp, IssueType][] = [
 
 /**
  * Decides what a pull changes on the board. The repository owns an issue's title, assignee and
- * open/closed state; everything else (sprint, rank, points, priority, parent, links, description)
- * belongs to the board and is never overwritten. A closed issue is only moved to done, and a
+ * open/closed state; everything else (sprint, rank, points, priority, parent, links, labels,
+ * description) belongs to the board and is never overwritten. Labels are copied only when an issue
+ * is first pulled. A closed issue is only moved to done, and a
  * reopened one only out of done, so progress made on the board is kept while the issue stays open.
  */
 export function planImport({ remote, local, link, workflow, today }: ImportInput): ImportPlan {
@@ -86,6 +90,7 @@ function newIssue(issue: RemoteIssue, source: string, link: RepositoryLink, work
 		priority: IssuePriority.Medium,
 		status: closed ? doneStatusId(workflow) : workflow.initialStatus.id,
 		assignee: issue.assignee,
+		labels: normalizeLabels(issue.labels),
 		description: importedDescription(issue.body, link.trustDescriptions),
 		resolved: closed ? today : null,
 	};

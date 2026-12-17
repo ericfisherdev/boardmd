@@ -95,6 +95,13 @@ describe('planImport', () => {
 		expect(result.create[0]).toMatchObject({ priority: IssuePriority.Medium, resolved: null, description: '```text\nBody\n```' });
 	});
 
+	it('copies repository labels onto new issues only', () => {
+		const created = plan([remote(1, { labels: ['bug', 'good first issue'] })]).create[0];
+		expect(created?.labels).toEqual(['bug', 'good-first-issue']);
+		const existing = anIssue('OB-1', { source: 'https://github.com/octo/spoon/issues/1', summary: 'Remote 1', labels: ['mine'] });
+		expect(plan([remote(1, { labels: ['bug'] })], [existing])).toMatchObject({ update: [], unchanged: 1 });
+	});
+
 	it('does not match a label that merely contains "bug"', () => {
 		expect(plan([remote(1, { labels: ['debugging'] })]).create[0]?.type).toBe(IssueType.Task);
 	});

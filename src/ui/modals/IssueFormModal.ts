@@ -1,6 +1,7 @@
 import { App, Setting } from 'obsidian';
 import { IssueLinkKind, IssueLinks, IssuePriority, IssueType, ISSUE_LINK_KINDS, parseStoryPoints } from '../../domain/issue';
 import { IssueOption, IssuePicker } from '../components/IssuePicker';
+import { LabelPicker } from '../components/LabelPicker';
 import { ISSUE_TYPE_PRESENTATION, LINK_KIND_HEADING, presentationOptions, PRIORITY_PRESENTATION } from '../labels';
 import { BoardMdError } from '../../domain/errors';
 import { reportError } from '../reportError';
@@ -21,6 +22,7 @@ export interface IssueFormValues {
 	priority: IssuePriority;
 	points: number | null;
 	assignee: string | null;
+	labels: string[];
 	status: string;
 	sprint: string | null;
 	parent: string | null;
@@ -37,6 +39,8 @@ export interface IssueFormOptions {
 	readonly sprintChoices: readonly Choice<string | null>[];
 	/** Issues that can be chosen as parent or link target (never the issue being edited). */
 	readonly issueOptions: readonly IssueOption[];
+	/** Labels already used on the board, suggested in the labels field. */
+	readonly knownLabels: readonly string[];
 	readonly onSubmit: (values: IssueFormValues) => Promise<void>;
 	/** Edit mode only: resolves once a save is visible to the next one. */
 	readonly settled?: () => Promise<void>;
@@ -64,7 +68,7 @@ export class IssueFormModal extends FormModal {
 		private readonly options: IssueFormOptions,
 	) {
 		super(app, options.title, options.submitLabel);
-		this.values = { ...options.initial };
+		this.values = { ...options.initial, labels: [...options.initial.labels] };
 		this.links = cloneLinks(options.initial.links);
 		this.pointsText = options.initial.points === null ? '' : String(options.initial.points);
 		this.autoSaver =
@@ -94,6 +98,7 @@ export class IssueFormModal extends FormModal {
 		this.renderPriorityField(container);
 		this.renderPointsField(container);
 		this.renderAssigneeField(container);
+		this.renderLabelsField(container);
 		this.renderStatusField(container);
 		this.renderParentField(container);
 		this.renderLinkFields(container);
@@ -110,6 +115,7 @@ export class IssueFormModal extends FormModal {
 		this.renderPriorityField(container);
 		this.renderPointsField(container);
 		this.renderAssigneeField(container);
+		this.renderLabelsField(container);
 		new Setting(container).setName('Planning').setHeading();
 		this.renderSprintField(container);
 		this.renderParentField(container);
@@ -186,6 +192,16 @@ export class IssueFormModal extends FormModal {
 		);
 	}
 
+	private renderLabelsField(container: HTMLElement): void {
+		const setting = new Setting(container).setName('Labels');
+		if (this.options.mode === IssueFormMode.Create) setting.setDesc('Optional. Tags such as "frontend" or "tech-debt"; spaces become hyphens.');
+		new LabelPicker(this.app, setting.controlEl, {
+			known: this.options.knownLabels,
+			initial: this.values.labels,
+			onChange: (labels) => this.edit(() => (this.values.labels = labels)),
+		});
+	}
+
 	private renderStatusField(container: HTMLElement): void {
 		new Setting(container).setName('Status').addDropdown((dropdown) => {
 			for (const choice of this.options.statusChoices) dropdown.addOption(choice.value, choice.label);
@@ -238,7 +254,7 @@ export class IssueFormModal extends FormModal {
 	}
 
 	private currentValues(): IssueFormValues {
-		return { ...this.values, points: parseStoryPoints(this.pointsText), links: cloneLinks(this.links) };
+		return { ...this.values, points: parseStoryPoints(this.pointsText), labels: [...this.values.labels], links: cloneLinks(this.links) };
 	}
 
 	/** Applies a form edit and, when editing an existing issue, queues an automatic save. */
