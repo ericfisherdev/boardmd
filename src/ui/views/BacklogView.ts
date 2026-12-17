@@ -5,10 +5,12 @@ import { IssueCommands } from '../../application/IssueCommands';
 import { ChangeFeed } from '../../application/ports';
 import { SprintSection } from '../../domain/boardModels';
 import { Issue, totalPoints } from '../../domain/issue';
+import { labelsInUse } from '../../domain/label';
 import { Sprint, SprintState } from '../../domain/sprint';
 import { IssueNavigator } from '../../infrastructure/WorkspaceIssueNavigator';
 import { ProjectCommands } from '../../application/ProjectCommands';
 import { IssueItemActions, IssueItemModel, renderIssueRow } from '../components/issueItem';
+import { IssueFilterBar } from '../components/IssueFilterBar';
 import { IssueItemCache } from '../components/IssueItemCache';
 import { ProjectSwitcher } from '../components/ProjectSwitcher';
 import { makeIssueDropList } from '../dragAndDrop';
@@ -25,7 +27,6 @@ import {
 	issueItemActions,
 	itemModelFactory,
 	keepScroll,
-	matchesFilter,
 	renderLive,
 	runDrop,
 } from './viewSupport';
@@ -56,7 +57,7 @@ const BACKLOG_SECTION_ID = '\u0000backlog';
 
 /** Planning view: the active sprint, planned sprints and the backlog, with drag-and-drop ranking. */
 export class BacklogView extends ItemView {
-	private filter = '';
+	private filter: IssueFilterBar | null = null;
 	private readonly collapsed = new Set<string>();
 	private bodyEl: HTMLElement | null = null;
 	private projectSwitcher: ProjectSwitcher | null = null;
@@ -100,21 +101,14 @@ export class BacklogView extends ItemView {
 		this.contentEl.empty();
 		this.bodyEl = null;
 		this.projectSwitcher = null;
+		this.filter = null;
 	}
 
 	private renderToolbar(parent: HTMLElement): void {
 		const toolbar = parent.createDiv({ cls: 'boardmd-toolbar' });
 		toolbar.createEl('h2', { text: 'Backlog' });
 		this.projectSwitcher = new ProjectSwitcher(toolbar, this.deps.projects, this.deps.projectDialogs);
-		const search = toolbar.createEl('input', {
-			type: 'search',
-			cls: 'boardmd-filter',
-			attr: { placeholder: 'Filter issues', 'aria-label': 'Filter issues' },
-		});
-		search.addEventListener('input', () => {
-			this.filter = search.value;
-			this.refresh();
-		});
+		this.filter = new IssueFilterBar(toolbar, () => this.refresh());
 		toolbar.createSpan({ cls: 'boardmd-spacer' });
 		this.toolbarButton(toolbar, 'Create issue', 'plus', () => this.deps.issueDialogs.create(), true);
 		this.toolbarButton(toolbar, 'Pull issues', 'download', () => this.deps.issuePullAction.run());
@@ -135,6 +129,7 @@ export class BacklogView extends ItemView {
 		this.projectSwitcher?.sync();
 		const snapshot = this.deps.queries.snapshot();
 		const toItem = itemModelFactory(snapshot);
+		this.filter?.sync(labelsInUse(snapshot.issues));
 		body.empty();
 		this.sectionSpecs(snapshot).forEach((spec) => this.renderSection(body, spec, toItem));
 		this.rows.keepOnly(new Set(snapshot.issues.map((issue) => issue.key)));
@@ -175,13 +170,16 @@ export class BacklogView extends ItemView {
 		makeIssueDropList(list, (key, beforeKey) =>
 			runDrop(() => this.deps.issueCommands.move(key, sprintName, beforeKey), () => this.refresh()),
 		);
-		const visible = spec.issues.filter((issue) => matchesFilter(issue, this.filter));
+		const visible = spec.issues.filter((issue) => this.filter?.matches(issue) ?? true);
 		visible.forEach((issue) => this.rows.attach(list, toItem(issue)));
-		if (visible.length === 0) {
-			list.createDiv({ cls: 'boardmd-empty', text: sprintName ? 'Drag issues here to plan them into this sprint.' : 'The backlog is empty.' });
-		}
+		if (visible.length === 0) list.createDiv({ cls: 'boardmd-empty', text: this.emptyListText(spec) });
 		const add = section.createEl('button', { cls: 'boardmd-add-issue clickable-icon', text: 'Create issue' });
 		add.addEventListener('click', () => this.deps.issueDialogs.create(sprintName));
+	}
+
+	private emptyListText(spec: SectionSpec): string {
+		if (spec.issues.length > 0) return 'No issues match the filter.';
+		return spec.sprint ? 'Drag issues here to plan them into this sprint.' : 'The backlog is empty.';
 	}
 
 	private renderSectionHeader(section: HTMLElement, spec: SectionSpec, isCollapsed: boolean): void {
