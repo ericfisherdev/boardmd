@@ -52,6 +52,7 @@ The category, not the name, decides meaning: an issue is complete when its statu
 | \`${ISSUE_FIELD.sprint}\` | Wikilink to the sprint note, including the sprints folder, e.g. \`"[[${locations.sprintsFolder}/Sprint 3|Sprint 3]]"\`. Absent means the issue is in the backlog. |
 | \`${ISSUE_FIELD.rank}\` | Ordering number; lower comes first in the backlog, sprints and board columns. |
 | \`${ISSUE_FIELD.assignee}\` | Free text, optional. |
+| \`${ISSUE_FIELD.labels}\` | List of labels, optional, e.g. \`["frontend", "tech-debt"]\`. A label has no spaces (the plugin turns spaces into hyphens). Issues pulled from GitHub or GitLab start with the repository's labels; after that the board owns them. |
 | \`${ISSUE_FIELD.parent}\` | Wikilink to the parent issue (usually an epic), e.g. \`"[[${keyPrefix}-1]]"\`. Children are not stored; find them by searching for the parent link. |
 | ${linkKinds} | Lists of wikilinks to other issues. The plugin writes both directions (\`blocks\` on one note, \`blocked_by\` on the other) but treats a link written on either side as existing on both. |
 | \`${ISSUE_FIELD.source}\` | Web address of the GitHub or GitLab issue this one was pulled from. Absent for issues created on the board. The repository owns such an issue's title, assignee and open/closed state, so changes to those are overwritten by the next pull. |
@@ -74,6 +75,7 @@ The category, not the name, decides meaning: an issue is complete when its statu
 - What a closed sprint completed: \`jq '.sprints[] | select(.name == "Sprint 2") | {completed_issues, carried_over_issues}' ${locations.agentIndexPath}\`.
 - Dependencies of an issue: \`jq '.issues[] | select(.key == "${keyPrefix}-4") | {blocked_by, open_blockers, blocks, relates_to, parent, children}' ${locations.agentIndexPath}\`.
 - Backlog in priority order: \`jq '.backlog' ${locations.agentIndexPath}\`.
+- Issues with a label: \`jq '.issues[] | select(.labels | index("frontend")) | .key' ${locations.agentIndexPath}\`.
 
 ## Editing by hand
 

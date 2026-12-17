@@ -1,4 +1,5 @@
 import { Issue, IssueChanges, IssueLinkKind, IssueLinks, IssuePriority, IssueType } from '../../domain/issue';
+import { normalizeLabels } from '../../domain/label';
 import {
 	Frontmatter,
 	readDate,
@@ -28,6 +29,7 @@ export const ISSUE_FIELD = {
 	created: 'created',
 	resolved: 'resolved',
 	source: 'source',
+	labels: 'labels',
 } as const;
 
 const LINK_KINDS = Object.values(IssueLinkKind);
@@ -49,7 +51,14 @@ export function readIssue(key: string, frontmatter: Frontmatter, fallbackStatus:
 		created: readDate(frontmatter[ISSUE_FIELD.created]),
 		resolved: readDate(frontmatter[ISSUE_FIELD.resolved]),
 		source: readString(frontmatter[ISSUE_FIELD.source]),
+		labels: readLabels(frontmatter[ISSUE_FIELD.labels]),
 	};
+}
+
+/** Labels from a list, or a single value, of strings; other values are ignored. */
+function readLabels(value: unknown): string[] {
+	const values = Array.isArray(value) ? value : [value];
+	return normalizeLabels(values.map(readString).filter((label): label is string => label !== null));
 }
 
 export function readLinks(frontmatter: Frontmatter): IssueLinks {
@@ -79,6 +88,7 @@ export function writeIssueChanges(
 		[ISSUE_FIELD.sprint, references.sprint],
 		[ISSUE_FIELD.rank, changes.rank],
 		[ISSUE_FIELD.assignee, changes.assignee],
+		[ISSUE_FIELD.labels, changes.labels === undefined ? undefined : [...changes.labels]],
 		[ISSUE_FIELD.parent, references.parent],
 		[ISSUE_FIELD.created, changes.created],
 		[ISSUE_FIELD.resolved, changes.resolved],

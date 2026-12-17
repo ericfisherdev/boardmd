@@ -64,6 +64,7 @@ function issueEntry(issue: Issue, graph: IssueGraph, workflow: Workflow, locatio
 		points: issue.points,
 		sprint: issue.sprint,
 		assignee: issue.assignee,
+		labels: issue.labels,
 		parent: issue.parent,
 		children: graph.childrenOf(issue.key),
 		[IssueLinkKind.Blocks]: links[IssueLinkKind.Blocks],

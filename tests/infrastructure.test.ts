@@ -30,12 +30,13 @@ describe('issue frontmatter', () => {
 		points: 5,
 		sprint: 'Sprint 3',
 		parent: 'OB-1',
+		labels: ['frontend', 'tech-debt'],
 		links: { ...anIssue('x').links, [IssueLinkKind.BlockedBy]: ['OB-2', 'OB-3'] },
 	});
 
 	it('round-trips an issue through flat, wikilinked frontmatter', () => {
 		const frontmatter = issueFrontmatter(issue);
-		expect(frontmatter).toMatchObject({ sprint: '[[Sprint 3]]', parent: '[[OB-1]]', blocked_by: ['[[OB-2]]', '[[OB-3]]'] });
+		expect(frontmatter).toMatchObject({ sprint: '[[Sprint 3]]', parent: '[[OB-1]]', blocked_by: ['[[OB-2]]', '[[OB-3]]'], labels: ['frontend', 'tech-debt'] });
 		expect(frontmatter).not.toHaveProperty('blocks');
 		expect(frontmatter).not.toHaveProperty('assignee');
 		expect(readIssue('OB-7', frontmatter, 'todo')).toEqual(issue);
@@ -43,8 +44,9 @@ describe('issue frontmatter', () => {
 
 	it('removes cleared fields and leaves unrelated fields alone', () => {
 		const frontmatter: Record<string, unknown> = { ...issueFrontmatter(issue), tags: ['work'] };
-		writeIssueChanges(frontmatter, { sprint: null, points: null, links: anIssue('x').links });
+		writeIssueChanges(frontmatter, { sprint: null, points: null, labels: [], links: anIssue('x').links });
 		expect(frontmatter).not.toHaveProperty('sprint');
+		expect(frontmatter).not.toHaveProperty('labels');
 		expect(frontmatter).not.toHaveProperty('points');
 		expect(frontmatter).not.toHaveProperty('blocked_by');
 		expect(frontmatter.tags).toEqual(['work']);
@@ -52,7 +54,12 @@ describe('issue frontmatter', () => {
 
 	it('falls back to defaults for hand-written or missing values', () => {
 		const read = readIssue('OB-9', { type: 'feature', priority: 3, points: '8', created: new Date(2026, 9, 2) }, 'todo');
-		expect(read).toMatchObject({ summary: 'OB-9', type: IssueType.Task, priority: IssuePriority.Medium, points: 8, status: 'todo', created: '2026-10-02' });
+		expect(read).toMatchObject({ summary: 'OB-9', type: IssueType.Task, priority: IssuePriority.Medium, points: 8, status: 'todo', created: '2026-10-02', labels: [] });
+	});
+
+	it('reads hand-written labels leniently', () => {
+		expect(readIssue('OB-9', { labels: ['ui', 'tech debt', 7, null, 'ui', ' '] }, 'todo').labels).toEqual(['ui', 'tech-debt', '7']);
+		expect(readIssue('OB-9', { labels: 'frontend' }, 'todo').labels).toEqual(['frontend']);
 	});
 });
 

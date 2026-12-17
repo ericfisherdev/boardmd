@@ -161,6 +161,7 @@ export function anIssue(key: string, overrides: Partial<Issue> = {}): Issue {
 		created: '2026-10-01',
 		resolved: null,
 		source: null,
+		labels: [],
 		...overrides,
 	};
 }

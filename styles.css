@@ -287,6 +287,29 @@
 	color: var(--color-purple);
 }
 
+.boardmd-labels {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: var(--size-2-2);
+	min-width: 0;
+}
+
+.boardmd-row .boardmd-labels {
+	flex: 0 1 auto;
+	flex-wrap: nowrap;
+	overflow: hidden;
+	max-width: 16em;
+}
+
+.boardmd-label {
+	padding: 0 var(--size-4-2);
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-smaller);
+	white-space: nowrap;
+	background: rgba(var(--color-blue-rgb), 0.15);
+	color: var(--color-blue);
+}
+
 /* Sprint board */
 
 .boardmd-board-body {
@@ -452,6 +475,23 @@
 
 .boardmd-chip-remove {
 	flex: none;
+}
+
+.boardmd-label-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-2-2);
+}
+
+.boardmd-label-chips:empty {
+	display: none;
+}
+
+.boardmd-label-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-1);
+	padding-right: 0;
 }
 
 .boardmd-save-status {

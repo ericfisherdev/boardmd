@@ -74,6 +74,8 @@ export interface Issue {
 	readonly resolved: string | null;
 	/** Web address of the GitHub or GitLab issue this one was pulled from; null for issues created here. */
 	readonly source: string | null;
+	/** Free-form tags such as `frontend` or `tech-debt`; see `domain/label`. Kept in the order added. */
+	readonly labels: readonly string[];
 }
 
 export type IssueChanges = Partial<Omit<Issue, 'key'>>;

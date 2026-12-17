@@ -4,6 +4,7 @@ import { addDays, daysBetween, formatCalendarDate } from '../src/domain/calendar
 import { InvalidSprintNameError, InvalidStoryPointsError, InvalidWorkflowError } from '../src/domain/errors';
 import { IssueLinkKind, parseStoryPoints } from '../src/domain/issue';
 import { IssueGraph } from '../src/domain/issueGraph';
+import { labelsInUse, normalizeLabel, normalizeLabels, sameLabels } from '../src/domain/label';
 import { applyLinkDiff, diffLinks, linkChangesPerIssue } from '../src/domain/linkDiff';
 import { isIssueKey, nextIssueNumber } from '../src/domain/issueKey';
 import { planPlacement, rankBetween } from '../src/domain/ranking';
@@ -261,5 +262,27 @@ describe('linkChangesPerIssue and applyLinkDiff', () => {
 		expect(result[IssueLinkKind.RelatesTo]).toEqual(['OB-2']);
 		expect(result[IssueLinkKind.Duplicates]).toEqual([]);
 		expect(links[IssueLinkKind.Duplicates]).toEqual(['OB-3']);
+	});
+});
+
+describe('labels', () => {
+	it('trims labels and joins inner whitespace with hyphens', () => {
+		expect(normalizeLabel('  tech  debt ')).toBe('tech-debt');
+		expect(normalizeLabel('   ')).toBeNull();
+	});
+
+	it('keeps order while dropping blanks and duplicates', () => {
+		expect(normalizeLabels(['ui', ' ', 'tech debt', 'ui', 'tech-debt'])).toEqual(['ui', 'tech-debt']);
+	});
+
+	it('compares label sets regardless of order', () => {
+		expect(sameLabels(['a', 'b'], ['b', 'a'])).toBe(true);
+		expect(sameLabels(['a', 'b'], ['a', 'a'])).toBe(false);
+		expect(sameLabels([], ['a'])).toBe(false);
+	});
+
+	it('lists every label in use once, alphabetically without regard to case', () => {
+		const issues = [anIssue('OB-1', { labels: ['ui', 'Backend'] }), anIssue('OB-2', { labels: ['api', 'ui'] }), anIssue('OB-3')];
+		expect(labelsInUse(issues)).toEqual(['api', 'Backend', 'ui']);
 	});
 });
