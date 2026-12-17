@@ -14,7 +14,7 @@ A lightweight Jira-style backlog, sprints and board for [Obsidian](https://obsid
 - **Several projects.** Each project is a folder with its own issues, sprints, key prefix, sprint length and workflow, switched from a dropdown on the board.
 - **Issues are notes.** Fields are properties, links to other issues are real links, the description is the note body.
 - **Links between issues.** Parent, blocks, is blocked by, relates to, duplicates, is duplicated by. Both sides are always written, and blocked issues are flagged on the board.
-- **Labels.** Tag issues with free-form labels such as `frontend` or `tech-debt`, like Jira labels. The form suggests labels already in use, and labels show on backlog rows and board cards.
+- **Labels.** Tag issues with free-form labels such as `frontend` or `tech-debt`, like Jira labels. The form suggests labels already in use, labels show on backlog rows and board cards, and the backlog and board can be filtered by label.
 - **Pull from GitHub or GitLab.** Link a project to a repository and pull its issues into the project's `issues` folder.
 - **Made for AI agents.** The plugin keeps an `index.json` and an `AGENTS.md` in each project folder, so an agent can answer "what did Sprint 3 complete?" or "what blocks OB-7?" without parsing every note.
 
@@ -45,7 +45,7 @@ The screenshots below come from a sandbox vault with two projects, **Obsidiboard
 
 The backlog lists the active sprint, planned sprints and the backlog, in rank order. Each row shows the type, key, summary, a warning when unfinished issues block it, its labels, its parent epic, status, assignee, priority and story points. Drag rows to re-rank them or move them between sprints. **Start sprint** and **Complete sprint** sit in each sprint's header.
 
-The toolbar has the project switcher, a filter box, and buttons to create an issue, pull issues from a linked repository, create a sprint and open the sprint board.
+The toolbar has the project switcher, a filter box, a **Labels** filter, and buttons to create an issue, pull issues from a linked repository, create a sprint and open the sprint board. The filter box matches keys, summaries, assignees and labels. **Labels** lists every label in use; tick one or more to show only issues with any of them. Both filters apply together, and the sprint board has the same pair.
 
 ### 2. Work the sprint board
 
@@ -213,7 +213,7 @@ In Settings → BoardMD → Repository, choose the service, paste the repository
 - Deleting issues from the board
 - Burndown charts
 - Filtering the board by epic
-- Pushing changes back to GitHub or GitLab, and importing comments or labels as fields
+- Pushing changes back to GitHub or GitLab, and importing comments as fields
 
 ## Development
 

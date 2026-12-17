@@ -4,6 +4,7 @@ import { addDays, daysBetween, formatCalendarDate } from '../src/domain/calendar
 import { InvalidSprintNameError, InvalidStoryPointsError, InvalidWorkflowError } from '../src/domain/errors';
 import { IssueLinkKind, parseStoryPoints } from '../src/domain/issue';
 import { IssueGraph } from '../src/domain/issueGraph';
+import { matchesIssueFilter } from '../src/domain/issueFilter';
 import { labelsInUse, normalizeLabel, normalizeLabels, sameLabels } from '../src/domain/label';
 import { applyLinkDiff, diffLinks, linkChangesPerIssue } from '../src/domain/linkDiff';
 import { isIssueKey, nextIssueNumber } from '../src/domain/issueKey';
@@ -284,5 +285,26 @@ describe('labels', () => {
 	it('lists every label in use once, alphabetically without regard to case', () => {
 		const issues = [anIssue('OB-1', { labels: ['ui', 'Backend'] }), anIssue('OB-2', { labels: ['api', 'ui'] }), anIssue('OB-3')];
 		expect(labelsInUse(issues)).toEqual(['api', 'Backend', 'ui']);
+	});
+});
+
+describe('issue filter', () => {
+	const issue = anIssue('OB-4', { summary: 'Fix login', assignee: 'Ada', labels: ['frontend', 'auth'] });
+	const noLabels = new Set<string>();
+
+	it('matches text against key, summary, assignee and labels, ignoring case', () => {
+		for (const text of ['ob-4', 'LOGIN', 'ada', 'Front', '  ']) expect(matchesIssueFilter(issue, { text, labels: noLabels })).toBe(true);
+		expect(matchesIssueFilter(issue, { text: 'backend', labels: noLabels })).toBe(false);
+	});
+
+	it('keeps issues that have any of the selected labels', () => {
+		expect(matchesIssueFilter(issue, { text: '', labels: new Set(['backend', 'auth']) })).toBe(true);
+		expect(matchesIssueFilter(issue, { text: '', labels: new Set(['backend']) })).toBe(false);
+		expect(matchesIssueFilter(anIssue('OB-5'), { text: '', labels: new Set(['auth']) })).toBe(false);
+	});
+
+	it('requires both the text and the labels to match', () => {
+		expect(matchesIssueFilter(issue, { text: 'login', labels: new Set(['auth']) })).toBe(true);
+		expect(matchesIssueFilter(issue, { text: 'signup', labels: new Set(['auth']) })).toBe(false);
 	});
 });

@@ -54,6 +54,11 @@
 	min-width: 12em;
 }
 
+.boardmd-toolbar .boardmd-label-filter.is-active {
+	background: rgba(var(--color-blue-rgb), 0.15);
+	color: var(--color-blue);
+}
+
 .boardmd-show-done {
 	display: inline-flex;
 	align-items: center;

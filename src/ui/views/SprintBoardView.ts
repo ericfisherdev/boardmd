@@ -5,11 +5,13 @@ import { ChangeFeed, Clock } from '../../application/ports';
 import { BoardColumn, BoardModel } from '../../domain/boardModels';
 import { daysBetween } from '../../domain/calendarDate';
 import { Issue, totalPoints } from '../../domain/issue';
+import { labelsInUse } from '../../domain/label';
 import { Sprint } from '../../domain/sprint';
 import { StatusCategory } from '../../domain/workflow';
 import { IssueNavigator } from '../../infrastructure/WorkspaceIssueNavigator';
 import { ProjectCommands } from '../../application/ProjectCommands';
 import { IssueItemActions, IssueItemModel, renderIssueCard } from '../components/issueItem';
+import { IssueFilterBar } from '../components/IssueFilterBar';
 import { IssueItemCache } from '../components/IssueItemCache';
 import { ProjectSwitcher } from '../components/ProjectSwitcher';
 import { makeIssueDropList } from '../dragAndDrop';
@@ -24,7 +26,6 @@ import {
 	issueItemActions,
 	itemModelFactory,
 	keepScroll,
-	matchesFilter,
 	renderLive,
 	runDrop,
 	SPRINT_BOARD_VIEW_TYPE,
@@ -46,7 +47,7 @@ export interface SprintBoardViewDependencies {
 
 /** Kanban board of the active sprint; columns follow the configured workflow. */
 export class SprintBoardView extends ItemView {
-	private filter = '';
+	private filter: IssueFilterBar | null = null;
 	private bodyEl: HTMLElement | null = null;
 	private projectSwitcher: ProjectSwitcher | null = null;
 	private refresh: () => void = () => undefined;
@@ -87,21 +88,14 @@ export class SprintBoardView extends ItemView {
 		this.contentEl.empty();
 		this.bodyEl = null;
 		this.projectSwitcher = null;
+		this.filter = null;
 	}
 
 	private renderToolbar(parent: HTMLElement): void {
 		const toolbar = parent.createDiv({ cls: 'boardmd-toolbar' });
 		toolbar.createEl('h2', { text: 'Sprint board' });
 		this.projectSwitcher = new ProjectSwitcher(toolbar, this.deps.projects, this.deps.projectDialogs);
-		const search = toolbar.createEl('input', {
-			type: 'search',
-			cls: 'boardmd-filter',
-			attr: { placeholder: 'Filter issues', 'aria-label': 'Filter issues' },
-		});
-		search.addEventListener('input', () => {
-			this.filter = search.value;
-			this.refresh();
-		});
+		this.filter = new IssueFilterBar(toolbar, () => this.refresh());
 		toolbar.createSpan({ cls: 'boardmd-spacer' });
 		const create = toolbar.createEl('button', { cls: 'mod-cta' });
 		setIcon(create.createSpan({ cls: 'boardmd-button-icon' }), 'plus');
@@ -119,6 +113,7 @@ export class SprintBoardView extends ItemView {
 		this.projectSwitcher?.sync();
 		const snapshot = this.deps.queries.snapshot();
 		const board = snapshot.activeBoard();
+		this.filter?.sync(labelsInUse(board?.columns.flatMap((column) => column.issues) ?? []));
 		body.empty();
 		if (board) this.renderBoard(body, board, itemModelFactory(snapshot));
 		else this.renderNoActiveSprint(body);
@@ -165,7 +160,7 @@ export class SprintBoardView extends ItemView {
 			runDrop(() => this.deps.issueCommands.placeOnBoard(key, status.id, beforeKey), () => this.refresh()),
 		);
 		column.issues
-			.filter((issue) => matchesFilter(issue, this.filter))
+			.filter((issue) => this.filter?.matches(issue) ?? true)
 			.forEach((issue) => this.cards.attach(list, toItem(issue)));
 	}
 

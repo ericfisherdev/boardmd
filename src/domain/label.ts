@@ -27,3 +27,8 @@ export function labelsInUse(issues: readonly { readonly labels: readonly string[
 	const labels = new Set(issues.flatMap((issue) => issue.labels));
 	return [...labels].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 }
+
+/** True when no labels are selected, or the issue has at least one of them (Jira's "any of" label filter). */
+export function hasAnySelectedLabel(issueLabels: readonly string[], selected: ReadonlySet<string>): boolean {
+	return selected.size === 0 || issueLabels.some((label) => selected.has(label));
+}

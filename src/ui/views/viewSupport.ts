@@ -77,9 +77,3 @@ export function runDrop(action: () => Promise<unknown>, restore: () => void): vo
 	});
 }
 
-/** Case-insensitive match on key, summary or assignee; blank queries match everything. */
-export function matchesFilter(issue: Issue, query: string): boolean {
-	const needle = query.trim().toLowerCase();
-	if (needle === '') return true;
-	return [issue.key, issue.summary, issue.assignee ?? ''].some((field) => field.toLowerCase().includes(needle));
-}
