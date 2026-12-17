@@ -68,7 +68,8 @@ export function composeBoard(app: App, settings: SettingsStore): BoardServices {
 	const linkCommands = new IssueLinkCommands(issues);
 	const navigator = new WorkspaceIssueNavigator(app.workspace, store, settings);
 	const editCommands = new IssueEditCommands(issues, issueCommands, linkCommands);
-	const issueDialogs = new IssueDialogs(app, queries, issueCommands, linkCommands, editCommands, indexing);
+	const workflowCommands = new WorkflowCommands(settings, issues);
+	const issueDialogs = new IssueDialogs(app, queries, issueCommands, linkCommands, editCommands, indexing, workflowCommands);
 	const http = new ObsidianHttpClient();
 	const remoteIssues = new RepositoryIssueSources({
 		[RepositoryProvider.GitHub]: new GitHubIssueSource(http),
@@ -94,11 +95,11 @@ export function composeBoard(app: App, settings: SettingsStore): BoardServices {
 		issueCommands,
 		sprintCommands,
 		linkCommands,
-		workflowCommands: new WorkflowCommands(settings, issues),
+		workflowCommands,
 		navigator,
 		issueDialogs,
 		sprintDialogs: new SprintDialogs(app, queries, sprintCommands),
-		menu: new IssueMenu(navigator, issueDialogs),
+		menu: new IssueMenu(navigator, issueDialogs, queries),
 		projects,
 		repositoryLink: new RepositoryLinkCommands(settings),
 		issuePullAction: new IssuePullAction(issuePull),

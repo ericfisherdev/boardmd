@@ -1,6 +1,6 @@
 import { inverseLinkKind, IssueLinkKind, IssuePriority, IssueType } from '../../domain/issue';
 import { SprintState } from '../../domain/sprint';
-import { Workflow } from '../../domain/workflow';
+import { REMOVED_STATUS, Workflow } from '../../domain/workflow';
 import { BoardLocations } from '../boardLocations';
 import { ISSUE_FIELD } from '../frontmatter/issueFrontmatter';
 import { SPRINT_FIELD } from '../frontmatter/sprintFrontmatter';
@@ -38,7 +38,7 @@ BoardMD is a Jira-style board. This guide covers one project, **${locations.proj
 | --- | --- | --- |
 ${statusRows}
 
-The category, not the name, decides meaning: an issue is complete when its status is in the \`done\` category.
+The category, not the name, decides meaning: an issue is complete when its status is in the \`done\` category. Done issues leave the backlog. A status with the id \`${REMOVED_STATUS.id}\` in the \`done\` category is where removed issues go: work that was dropped rather than finished. It is not shown as a column on the sprint board. To remove an issue, set its \`status\` to \`${REMOVED_STATUS.id}\` and drop its \`sprint\` unless that sprint is closed.
 
 ## Issue frontmatter
 

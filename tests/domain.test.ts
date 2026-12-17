@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBacklog, buildBoard } from '../src/domain/boardModels';
+import { buildBacklog, buildBoard, doneBacklogIssues } from '../src/domain/boardModels';
 import { addDays, daysBetween, formatCalendarDate } from '../src/domain/calendarDate';
 import { InvalidSprintNameError, InvalidStoryPointsError, InvalidWorkflowError } from '../src/domain/errors';
 import { IssueLinkKind, parseStoryPoints } from '../src/domain/issue';
@@ -12,6 +12,7 @@ import { assertValidSprintName, SprintState } from '../src/domain/sprint';
 import {
 	EXTENDED_WORKFLOW,
 	findWorkflowProblems,
+	REMOVED_STATUS,
 	SIMPLE_WORKFLOW,
 	StatusCategory,
 	statusIdFromName,
@@ -169,6 +170,44 @@ describe('board models', () => {
 		expect(board?.columns.map((c) => c.status.id)).toEqual(EXTENDED_WORKFLOW.map((s) => s.id));
 		expect(board?.columns[0]?.issues.map((i) => i.key)).toEqual(['OB-4']);
 		expect(board?.columns[1]?.issues.map((i) => i.key)).toEqual(['OB-3']);
+	});
+});
+
+describe('removed and done issues', () => {
+	const workflow = new Workflow([...SIMPLE_WORKFLOW, REMOVED_STATUS]);
+	const sprints = [
+		aSprint('Old', { state: SprintState.Closed, sequence: 1 }),
+		aSprint('Now', { state: SprintState.Active, sequence: 2 }),
+	];
+	const issues = [
+		anIssue('OB-1', { rank: 1 }),
+		anIssue('OB-2', { status: 'done', resolved: '2026-12-01', rank: 2 }),
+		anIssue('OB-3', { status: 'removed', resolved: '2026-12-10', rank: 3 }),
+		anIssue('OB-4', { sprint: 'Old', status: 'done', resolved: '2026-11-01' }),
+		anIssue('OB-5', { sprint: 'Now', status: 'removed' }),
+		anIssue('OB-6', { sprint: 'Gone', status: 'done', resolved: '2026-12-05' }),
+	];
+
+	it('finds the removed status only when it is in the done category', () => {
+		expect(workflow.removedStatus?.id).toBe('removed');
+		expect(workflow.isRemoved('removed')).toBe(true);
+		expect(workflow.isRemoved('done')).toBe(false);
+		expect(new Workflow(SIMPLE_WORKFLOW).removedStatus).toBeNull();
+		const notDone = new Workflow([...SIMPLE_WORKFLOW, { ...REMOVED_STATUS, category: StatusCategory.ToDo }]);
+		expect(notDone.removedStatus).toBeNull();
+	});
+
+	it('leaves done and removed issues out of the backlog, sprint or not', () => {
+		expect(buildBacklog(issues, sprints, workflow).backlog.map((i) => i.key)).toEqual(['OB-1']);
+	});
+
+	it('lists the done issues the backlog hides, most recently resolved first, without closed sprints', () => {
+		expect(doneBacklogIssues(issues, sprints, workflow).map((i) => i.key)).toEqual(['OB-3', 'OB-6', 'OB-2']);
+	});
+
+	it('keeps the removed status off the sprint board', () => {
+		const board = buildBoard(issues, sprints, workflow);
+		expect(board?.columns.map((c) => c.status.id)).toEqual(['todo', 'in-progress', 'done']);
 	});
 });
 
