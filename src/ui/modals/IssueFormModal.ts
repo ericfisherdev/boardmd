@@ -62,6 +62,7 @@ export class IssueFormModal extends FormModal {
 	private pointsText: string;
 	private readonly autoSaver: AutoSaver | null;
 	private saveStatusEl: HTMLElement | null = null;
+	private labelPicker: LabelPicker | null = null;
 
 	constructor(
 		app: App,
@@ -83,6 +84,7 @@ export class IssueFormModal extends FormModal {
 	}
 
 	onClose(): void {
+		this.labelPicker?.commitPending();
 		this.autoSaver?.flush().catch(reportError);
 		super.onClose();
 	}
@@ -195,7 +197,7 @@ export class IssueFormModal extends FormModal {
 	private renderLabelsField(container: HTMLElement): void {
 		const setting = new Setting(container).setName('Labels');
 		if (this.options.mode === IssueFormMode.Create) setting.setDesc('Optional. Tags such as "frontend" or "tech-debt"; spaces become hyphens.');
-		new LabelPicker(this.app, setting.controlEl, {
+		this.labelPicker = new LabelPicker(this.app, setting.controlEl, {
 			known: this.options.knownLabels,
 			initial: this.values.labels,
 			onChange: (labels) => this.edit(() => (this.values.labels = labels)),
@@ -249,6 +251,7 @@ export class IssueFormModal extends FormModal {
 
 	/** Edit mode: saves anything still pending, then the modal closes. Create mode: creates the issue. */
 	protected async onSubmit(): Promise<void> {
+		this.labelPicker?.commitPending();
 		if (this.autoSaver) await this.autoSaver.flush();
 		else await this.options.onSubmit(this.currentValues());
 	}

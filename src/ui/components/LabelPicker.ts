@@ -22,6 +22,7 @@ const PLACEHOLDER = 'Add a label';
 export class LabelPicker {
 	private selected: string[];
 	private readonly chipsEl: HTMLElement;
+	private readonly input: HTMLInputElement;
 
 	constructor(
 		app: App,
@@ -31,12 +32,19 @@ export class LabelPicker {
 		this.selected = [...options.initial];
 		const root = container.createDiv({ cls: 'boardmd-picker' });
 		this.chipsEl = root.createDiv({ cls: 'boardmd-label-chips' });
-		const input = root.createEl('input', { type: 'text', attr: { placeholder: PLACEHOLDER, 'aria-label': PLACEHOLDER } });
-		new LabelSuggest(app, input, (query) => this.suggestionsFor(query)).onSelect(({ label }) => {
+		this.input = root.createEl('input', { type: 'text', attr: { placeholder: PLACEHOLDER, 'aria-label': PLACEHOLDER } });
+		new LabelSuggest(app, this.input, (query) => this.suggestionsFor(query)).onSelect(({ label }) => {
 			this.add(label);
-			input.value = '';
+			this.input.value = '';
 		});
 		this.renderChips();
+	}
+
+	/** Adds text still typed in the box as a label, so it is not lost when the form is submitted or closed. */
+	commitPending(): void {
+		const label = normalizeLabel(this.input.value);
+		this.input.value = '';
+		if (label !== null) this.add(label);
 	}
 
 	/** Matching unselected labels; the typed text comes first when it is not a label yet. */
