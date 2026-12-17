@@ -1,4 +1,4 @@
-import { planStatusMigrations, StatusDefinition, Workflow } from '../domain/workflow';
+import { planStatusMigrations, REMOVED_STATUS, StatusDefinition, Workflow } from '../domain/workflow';
 import { IssueRepository } from './ports';
 
 /** Persists the workflow definition. */
@@ -31,5 +31,11 @@ export class WorkflowCommands {
 			moved++;
 		}
 		return moved;
+	}
+
+	/** Adds the Removed status at the end of the workflow, unless the project already has one. */
+	async addRemovedStatus(): Promise<void> {
+		if (this.store.workflow.removedStatus) return;
+		await this.replace([...this.store.workflow.statuses, REMOVED_STATUS]);
 	}
 }

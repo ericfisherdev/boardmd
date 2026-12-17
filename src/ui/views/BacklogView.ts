@@ -51,13 +51,17 @@ interface SectionSpec {
 	readonly sprint: Sprint | null;
 	readonly issues: readonly Issue[];
 	readonly action: { label: string; run: () => void; disabled?: string } | null;
+	/** A list to look at, not to plan into: no drop target and no create button. */
+	readonly readOnly?: boolean;
 }
 
 const BACKLOG_SECTION_ID = '\u0000backlog';
+const DONE_SECTION_ID = '\u0000done';
 
 /** Planning view: the active sprint, planned sprints and the backlog, with drag-and-drop ranking. */
 export class BacklogView extends ItemView {
 	private filter: IssueFilterBar | null = null;
+	private showDone = false;
 	private readonly collapsed = new Set<string>();
 	private bodyEl: HTMLElement | null = null;
 	private projectSwitcher: ProjectSwitcher | null = null;
@@ -109,6 +113,13 @@ export class BacklogView extends ItemView {
 		toolbar.createEl('h2', { text: 'Backlog' });
 		this.projectSwitcher = new ProjectSwitcher(toolbar, this.deps.projects, this.deps.projectDialogs);
 		this.filter = new IssueFilterBar(toolbar, () => this.refresh());
+		const showDone = toolbar.createEl('label', { cls: 'boardmd-show-done' });
+		const checkbox = showDone.createEl('input', { type: 'checkbox' });
+		showDone.appendText('Show done');
+		checkbox.addEventListener('change', () => {
+			this.showDone = checkbox.checked;
+			this.refresh();
+		});
 		toolbar.createSpan({ cls: 'boardmd-spacer' });
 		this.toolbarButton(toolbar, 'Create issue', 'plus', () => this.deps.issueDialogs.create(), true);
 		this.toolbarButton(toolbar, 'Pull issues', 'download', () => this.deps.issuePullAction.run());
@@ -142,7 +153,16 @@ export class BacklogView extends ItemView {
 			.filter((section): section is SprintSection => section !== null)
 			.map((section) => this.sprintSpec(section, activeName));
 		const backlogSpec: SectionSpec = { id: BACKLOG_SECTION_ID, title: 'Backlog', sprint: null, issues: model.backlog, action: null };
-		return [...sprintSpecs, backlogSpec];
+		if (!this.showDone) return [...sprintSpecs, backlogSpec];
+		const doneSpec: SectionSpec = {
+			id: DONE_SECTION_ID,
+			title: 'Done and removed',
+			sprint: null,
+			issues: snapshot.doneBacklog(),
+			action: null,
+			readOnly: true,
+		};
+		return [...sprintSpecs, backlogSpec, doneSpec];
 	}
 
 	private sprintSpec({ sprint, issues }: SprintSection, activeName: string | null): SectionSpec {
@@ -167,18 +187,20 @@ export class BacklogView extends ItemView {
 		if (isCollapsed) return;
 		const sprintName = spec.sprint?.name ?? null;
 		const list = section.createDiv({ cls: 'boardmd-list' });
-		makeIssueDropList(list, (key, beforeKey) =>
-			runDrop(() => this.deps.issueCommands.move(key, sprintName, beforeKey), () => this.refresh()),
-		);
 		const visible = spec.issues.filter((issue) => this.filter?.matches(issue) ?? true);
 		visible.forEach((issue) => this.rows.attach(list, toItem(issue)));
 		if (visible.length === 0) list.createDiv({ cls: 'boardmd-empty', text: this.emptyListText(spec) });
+		if (spec.readOnly) return;
+		makeIssueDropList(list, (key, beforeKey) =>
+			runDrop(() => this.deps.issueCommands.move(key, sprintName, beforeKey), () => this.refresh()),
+		);
 		const add = section.createEl('button', { cls: 'boardmd-add-issue clickable-icon', text: 'Create issue' });
 		add.addEventListener('click', () => this.deps.issueDialogs.create(sprintName));
 	}
 
 	private emptyListText(spec: SectionSpec): string {
 		if (spec.issues.length > 0) return 'No issues match the filter.';
+		if (spec.readOnly) return 'No done or removed issues.';
 		return spec.sprint ? 'Drag issues here to plan them into this sprint.' : 'The backlog is empty.';
 	}
 

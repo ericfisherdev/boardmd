@@ -1,4 +1,4 @@
-import { BacklogModel, BoardModel, buildBacklog, buildBoard } from '../domain/boardModels';
+import { BacklogModel, BoardModel, buildBacklog, buildBoard, doneBacklogIssues } from '../domain/boardModels';
 import { Issue } from '../domain/issue';
 import { IssueGraph } from '../domain/issueGraph';
 import { Sprint } from '../domain/sprint';
@@ -27,6 +27,11 @@ export class BoardSnapshot {
 
 	backlog(): BacklogModel {
 		return buildBacklog(this.issues, this.sprints, this.workflow);
+	}
+
+	/** Done and removed issues the backlog hides, most recently resolved first. */
+	doneBacklog(): Issue[] {
+		return doneBacklogIssues(this.issues, this.sprints, this.workflow);
 	}
 
 	activeBoard(): BoardModel | null {

@@ -1,4 +1,5 @@
 import { Menu } from 'obsidian';
+import { BoardQueries } from '../application/BoardQueries';
 import { IssueNavigator } from '../infrastructure/WorkspaceIssueNavigator';
 import { IssueDialogs } from './IssueDialogs';
 import { runReporting } from './reportError';
@@ -8,6 +9,7 @@ export class IssueMenu {
 	constructor(
 		private readonly navigator: IssueNavigator,
 		private readonly dialogs: IssueDialogs,
+		private readonly queries: BoardQueries,
 	) {}
 
 	showAtMouse(key: string, event: MouseEvent): void {
@@ -30,6 +32,17 @@ export class IssueMenu {
 			.addSeparator()
 			.addItem((item) => item.setTitle('Set parent…').setIcon('git-fork').onClick(() => this.dialogs.setParent(key)))
 			.addItem((item) => item.setTitle('Add link…').setIcon('link').onClick(() => this.dialogs.addLink(key)))
-			.addItem((item) => item.setTitle('Remove link…').setIcon('unlink').onClick(() => this.dialogs.removeLink(key)));
+			.addItem((item) => item.setTitle('Remove link…').setIcon('unlink').onClick(() => this.dialogs.removeLink(key)))
+			.addSeparator()
+			.addItem((item) =>
+				this.isRemoved(key)
+					? item.setTitle('Restore').setIcon('archive-restore').onClick(() => this.dialogs.restore(key))
+					: item.setTitle('Remove').setIcon('trash-2').onClick(() => this.dialogs.remove(key)),
+			);
+	}
+
+	private isRemoved(key: string): boolean {
+		const issue = this.queries.issue(key);
+		return issue !== null && this.queries.workflow.isRemoved(issue.status);
 	}
 }

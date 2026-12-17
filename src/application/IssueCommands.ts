@@ -1,9 +1,10 @@
 import { buildBoard, issuesInContainer } from '../domain/boardModels';
-import { IssueNotInActiveSprintError, InvalidIssueSummaryError, NoActiveSprintError } from '../domain/errors';
+import { IssueNotInActiveSprintError, InvalidIssueSummaryError, NoActiveSprintError, NoRemovedStatusError } from '../domain/errors';
 import { assertValidStoryPoints, emptyIssueLinks, Issue, IssueChanges, IssuePriority, IssueType } from '../domain/issue';
 import { normalizeLabels, sameLabels } from '../domain/label';
 import { nextFreeKeys } from '../domain/issueKey';
 import { planPlacement, rankAfterLast, RankAssignment } from '../domain/ranking';
+import { SprintState } from '../domain/sprint';
 import { assertPlannable, requireIssue } from './lookups';
 import { BoardConfig, Clock, IssueRepository, SprintReader } from './ports';
 
@@ -114,6 +115,43 @@ export class IssueCommands {
 		if (issue.sprint !== board.sprint.name) throw new IssueNotInActiveSprintError(key);
 		const column = board.columns.find((c) => c.status.id === statusId)?.issues ?? [];
 		await this.applyPlacement(key, planPlacement(column, key, beforeKey), statusChanges);
+	}
+
+	/**
+	 * Takes the issue off the backlog: moves it to the Removed status and out of the active or a planned
+	 * sprint. The note stays, so links to it keep working.
+	 * @returns the fields as they were, for {@link undo}.
+	 * @throws IssueNotFoundError, NoRemovedStatusError
+	 */
+	async remove(key: string): Promise<IssueChanges> {
+		const issue = requireIssue(this.issues, key);
+		const removed = this.config.workflow.removedStatus;
+		if (!removed) throw new NoRemovedStatusError();
+		const sprint = issue.sprint === null ? null : this.sprints.findByName(issue.sprint);
+		const leavesSprint = sprint !== null && sprint.state !== SprintState.Closed;
+		const changes: IssueChanges = { ...this.statusChanges(issue, removed.id), ...(leavesSprint ? { sprint: null } : {}) };
+		const previous = Object.fromEntries(
+			(Object.keys(changes) as (keyof IssueChanges)[]).map((field) => [field, issue[field as keyof Issue]]),
+		) as IssueChanges;
+		await this.issues.update(key, changes);
+		return previous;
+	}
+
+	/**
+	 * Puts a removed or done issue back in the backlog, in the workflow's initial status.
+	 * @throws IssueNotFoundError
+	 */
+	async restore(key: string): Promise<void> {
+		await this.transition(key, this.config.workflow.initialStatus.id);
+	}
+
+	/**
+	 * Writes back the fields {@link remove} returned.
+	 * @throws IssueNotFoundError
+	 */
+	async undo(key: string, previous: IssueChanges): Promise<void> {
+		requireIssue(this.issues, key);
+		if (hasChanges(previous)) await this.issues.update(key, previous);
 	}
 
 	private statusChanges(issue: Issue, statusId: string): IssueChanges {

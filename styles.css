@@ -59,6 +59,14 @@
 	color: var(--color-blue);
 }
 
+.boardmd-show-done {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
 /* Backlog sections */
 
 .boardmd-backlog-body {

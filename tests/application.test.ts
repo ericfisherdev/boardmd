@@ -12,6 +12,7 @@ import {
 	InvalidWorkflowError,
 	IssueNotFoundError,
 	IssueNotInActiveSprintError,
+	NoRemovedStatusError,
 	ParentCycleError,
 	SelfLinkError,
 	SprintAlreadyActiveError,
@@ -23,7 +24,7 @@ import {
 import { IssueLinkKind, IssuePriority, IssueType } from '../src/domain/issue';
 import { IssueGraph } from '../src/domain/issueGraph';
 import { SprintState } from '../src/domain/sprint';
-import { EXTENDED_WORKFLOW, SIMPLE_WORKFLOW, StatusDefinition, Workflow } from '../src/domain/workflow';
+import { EXTENDED_WORKFLOW, REMOVED_STATUS, SIMPLE_WORKFLOW, StatusDefinition, Workflow } from '../src/domain/workflow';
 import { anIssue, aSprint, config, FixedClock, InMemoryIssueRepository, InMemorySprintRepository, LaggingIssueRepository } from './fakes';
 
 const TODAY = '2026-10-16';
@@ -98,6 +99,60 @@ describe('IssueCommands', () => {
 		await commands.placeOnBoard('OB-3', 'in-progress', 'OB-4');
 		expect(issues.get('OB-3')).toMatchObject({ status: 'in-progress', rank: -400 });
 		await expect(commands.placeOnBoard('OB-1', 'done', null)).rejects.toThrow(IssueNotInActiveSprintError);
+	});
+});
+
+describe('IssueCommands remove and restore', () => {
+	let issues: InMemoryIssueRepository;
+	let commands: IssueCommands;
+
+	beforeEach(() => {
+		issues = new InMemoryIssueRepository([
+			anIssue('OB-1', { rank: 1000 }),
+			anIssue('OB-2', { sprint: 'Sprint 1', status: 'in-progress', rank: 500 }),
+			anIssue('OB-3', { sprint: 'Sprint 0', rank: 700 }),
+			anIssue('OB-4', { status: 'done', resolved: '2026-10-01' }),
+		]);
+		const sprints = new InMemorySprintRepository([
+			aSprint('Sprint 1', { state: SprintState.Active }),
+			aSprint('Sprint 0', { state: SprintState.Closed }),
+		]);
+		commands = new IssueCommands(issues, sprints, config([...SIMPLE_WORKFLOW, REMOVED_STATUS]), new FixedClock(TODAY));
+	});
+
+	it('moves a backlog issue to Removed and stamps the resolved date', async () => {
+		await commands.remove('OB-1');
+		expect(issues.get('OB-1')).toMatchObject({ status: 'removed', resolved: TODAY, sprint: null, rank: 1000 });
+	});
+
+	it('takes the issue out of the active sprint, but keeps a closed sprint as history', async () => {
+		await commands.remove('OB-2');
+		expect(issues.get('OB-2')).toMatchObject({ status: 'removed', sprint: null });
+		await commands.remove('OB-3');
+		expect(issues.get('OB-3')).toMatchObject({ status: 'removed', sprint: 'Sprint 0' });
+	});
+
+	it('keeps the original resolved date of an issue that was already done', async () => {
+		await commands.remove('OB-4');
+		expect(issues.get('OB-4')).toMatchObject({ status: 'removed', resolved: '2026-10-01' });
+	});
+
+	it('undoes a removal by writing back the fields it changed', async () => {
+		const previous = await commands.remove('OB-2');
+		await commands.undo('OB-2', previous);
+		expect(issues.get('OB-2')).toMatchObject({ status: 'in-progress', resolved: null, sprint: 'Sprint 1', rank: 500 });
+	});
+
+	it('restores a removed issue to the initial status', async () => {
+		await commands.remove('OB-1');
+		await commands.restore('OB-1');
+		expect(issues.get('OB-1')).toMatchObject({ status: 'todo', resolved: null });
+	});
+
+	it('refuses to remove when the project has no Removed status', async () => {
+		const plain = new IssueCommands(issues, new InMemorySprintRepository([]), config(SIMPLE_WORKFLOW), new FixedClock(TODAY));
+		await expect(plain.remove('OB-1')).rejects.toThrow(NoRemovedStatusError);
+		expect(issues.get('OB-1').status).toBe('todo');
 	});
 });
 
@@ -220,6 +275,16 @@ describe('WorkflowCommands', () => {
 		expect(moved).toBe(4);
 		expect(['OB-1', 'OB-2', 'OB-3', 'OB-4'].map((key) => issues.get(key).status)).toEqual(['in-progress', 'todo', 'shipped', 'todo']);
 		expect(store.workflow.statuses.map((s) => s.id)).toEqual(['todo', 'in-progress', 'shipped']);
+	});
+
+	it('adds the Removed status at the end once, moving no issue', async () => {
+		const issues = new InMemoryIssueRepository([anIssue('OB-1', { status: 'in-review' })]);
+		const store = new StubWorkflowStore();
+		const commands = new WorkflowCommands(store, issues);
+		await commands.addRemovedStatus();
+		await commands.addRemovedStatus();
+		expect(store.workflow.statuses.map((s) => s.id)).toEqual([...EXTENDED_WORKFLOW.map((s) => s.id), 'removed']);
+		expect(issues.get('OB-1').status).toBe('in-review');
 	});
 
 	it('changes nothing when the new workflow is invalid', async () => {

@@ -38,8 +38,8 @@ export function issuesInSprint(issues: readonly Issue[], sprintName: string): Is
 }
 
 /**
- * Backlog issues in rank order: unplanned issues, issues pointing at a sprint that no longer exists,
- * and unfinished issues left behind in a closed sprint.
+ * Backlog issues in rank order: unfinished issues that are unplanned, point at a sprint that no longer
+ * exists, or were left behind in a closed sprint. Done issues leave the backlog, as in Jira.
  */
 export function backlogIssues(issues: readonly Issue[], sprints: readonly Sprint[], workflow: Workflow): Issue[] {
 	const sprintsByName = new Map(sprints.map((sprint) => [sprint.name, sprint]));
@@ -47,10 +47,25 @@ export function backlogIssues(issues: readonly Issue[], sprints: readonly Sprint
 }
 
 function isInBacklog(issue: Issue, sprintsByName: ReadonlyMap<string, Sprint>, workflow: Workflow): boolean {
+	return isOutsideOpenSprints(issue, sprintsByName) && !workflow.isDone(issue.status);
+}
+
+/** Whether the issue is in neither the active sprint nor a planned one. */
+function isOutsideOpenSprints(issue: Issue, sprintsByName: ReadonlyMap<string, Sprint>): boolean {
 	if (issue.sprint === null) return true;
 	const sprint = sprintsByName.get(issue.sprint);
-	if (!sprint) return true;
-	return sprint.state === SprintState.Closed && !workflow.isDone(issue.status);
+	return !sprint || sprint.state === SprintState.Closed;
+}
+
+/**
+ * Done issues outside the active and planned sprints, most recently resolved first: what the backlog
+ * hides, removed issues included. Done issues of closed sprints are left to the sprint's history.
+ */
+export function doneBacklogIssues(issues: readonly Issue[], sprints: readonly Sprint[], workflow: Workflow): Issue[] {
+	const sprintsByName = new Map(sprints.map((sprint) => [sprint.name, sprint]));
+	return issues
+		.filter((issue) => workflow.isDone(issue.status) && (issue.sprint === null || !sprintsByName.has(issue.sprint)))
+		.sort((a, b) => (b.resolved ?? '').localeCompare(a.resolved ?? '') || byRank(a, b));
 }
 
 /** Issues in the named container: a sprint by name, or the backlog when null. */
@@ -76,9 +91,11 @@ export function buildBoard(issues: readonly Issue[], sprints: readonly Sprint[],
 	const sprint = findActiveSprint(sprints);
 	if (!sprint) return null;
 	const sprintIssues = issuesInSprint(issues, sprint.name);
-	const columns = workflow.statuses.map((status) => ({
-		status,
-		issues: sprintIssues.filter((issue) => workflow.resolve(issue.status).id === status.id),
-	}));
+	const columns = workflow.statuses
+		.filter((status) => !workflow.isRemoved(status.id))
+		.map((status) => ({
+			status,
+			issues: sprintIssues.filter((issue) => workflow.resolve(issue.status).id === status.id),
+		}));
 	return { sprint, columns };
 }
